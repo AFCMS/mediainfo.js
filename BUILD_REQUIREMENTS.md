@@ -657,6 +657,95 @@ The following tool versions have been tested and confirmed to work:
 | MediaInfoLib | 25.07 | Downloaded from mediaarea.net |
 | ZenLib | 0.4.41 | Downloaded from mediaarea.net |
 
+### Validation Scripts
+
+Two validation scripts are provided to help verify your build environment:
+
+1. **`scripts/check-build-requirements.sh`** - Checks if all required tools are installed
+   ```bash
+   ./scripts/check-build-requirements.sh
+   ```
+   - Exit code 0: All requirements met
+   - Exit code 1: Missing requirements
+   - Suitable for CI/CD pipelines
+
+2. **`scripts/test-build-requirements.sh`** - Comprehensive validation test
+   ```bash
+   ./scripts/test-build-requirements.sh
+   ```
+   - Runs full validation suite
+   - Tests requirements checker script
+   - Provides detailed summary
+
+Both scripts will provide colored output indicating success (✓) or failure (✗) for each requirement.
+
+### CI/CD Integration
+
+To use in GitHub Actions, GitLab CI, or other CI/CD systems:
+
+```yaml
+# Example GitHub Actions workflow
+- name: Check build requirements
+  run: ./scripts/check-build-requirements.sh
+
+- name: Build project
+  run: pnpm run build
+  timeout-minutes: 30
+```
+
+**Note**: Ensure all dependencies are installed in your CI environment. For Ubuntu-based CI runners, use the [Quick Start](#quick-start-ubuntudebian) commands.
+
+## Frequently Asked Questions (FAQ)
+
+### Q: How long does the build take?
+
+**A**: The first build typically takes 15-30 minutes on a modern 4-core system. This includes:
+- Downloading MediaInfoLib and ZenLib sources (~1 minute)
+- Compiling C++ libraries to WebAssembly (~10-20 minutes)
+- Optimizing WASM binaries (~2-5 minutes)
+- Transpiling and bundling JavaScript (~2-5 minutes)
+
+Subsequent builds are much faster (2-5 minutes) as source downloads are cached.
+
+### Q: Can I build on Windows?
+
+**A**: Yes, but using WSL2 (Windows Subsystem for Linux) with Ubuntu is strongly recommended. Native Windows builds are not officially supported due to dependencies on Unix-specific tools (autoconf, automake, etc.).
+
+### Q: Why do I need Emscripten?
+
+**A**: mediainfo.js compiles C++ code (MediaInfoLib and ZenLib) to WebAssembly. Emscripten is a compiler toolchain that enables this C++ to WebAssembly compilation.
+
+### Q: Can I use a different version of Emscripten?
+
+**A**: Yes, but version 3.1.6 or later is required. Older versions may not support the required WebAssembly features or may have bugs. Version 3.1.50 or later is recommended for best results.
+
+### Q: What if I get "out of memory" errors during build?
+
+**A**: The WASM compilation is memory-intensive. Try:
+- Closing other applications
+- Reducing parallel compilation by setting fewer cores: `export CPU_CORES=2`
+- Increasing system swap space
+- Using a machine with more RAM (8 GB recommended)
+
+### Q: Can I skip the optimization step?
+
+**A**: The optimization step (wasm-opt) is essential for producing a reasonable file size. Without optimization, the WASM binary would be 3-4x larger. However, for development/debugging, you could modify the gulp tasks to skip this step.
+
+### Q: How do I verify my build worked correctly?
+
+**A**: After a successful build:
+1. Check that `dist/MediaInfoModule.wasm` exists and is ~1.5 MB
+2. Run the tests: `pnpm run test`
+3. Check linting: `pnpm run lint`
+4. Try the CLI tool: `node dist/esm/cli.js --help`
+
+### Q: Where can I get help?
+
+**A**: 
+- Check the [Troubleshooting](#troubleshooting) section
+- Review existing [GitHub Issues](https://github.com/AFCMS/mediainfo.js/issues)
+- Ask on [Stack Overflow](https://stackoverflow.com/questions/tagged/mediainfo.js) with the `mediainfo.js` tag
+
 ## License
 
 This build documentation is part of the mediainfo.js project, which is licensed under BSD-2-Clause.
