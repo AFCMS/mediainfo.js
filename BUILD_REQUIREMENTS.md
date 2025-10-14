@@ -515,6 +515,38 @@ chmod +x build/vendor/MediaInfoLib/Project/GNU/Library/autogen.sh
   - MediaInfoLib: https://mediaarea.net/download/source/libmediainfo/25.07/libmediainfo_25.07.tar.bz2
   - ZenLib: https://mediaarea.net/download/source/libzen/0.4.41/libzen_0.4.41.tar.bz2
 
+#### 7. "Property 'XXX' not found in XSD" during generate-types
+
+**Problem**: The MediaInfoLib CSV files (downloaded from GitHub) contain fields that are not yet in the XSD schema. This can happen when upstream CSV files are updated before the XSD schema.
+
+**Example Error**:
+```
+Error: Property 'MasteringDisplay_Luminance_Original_Min' not found in XSD
+    at getXsdType (/path/to/gulp/generate-types/data/getFields.ts:131:21)
+```
+
+**Solutions**:
+
+**Option 1: Add missing field to XSD parser (Recommended)**
+
+Edit `gulp/generate-types/data/parseXsd.ts` and add the missing property to the list of manually added fields (around line 100-107):
+
+```typescript
+// Add fields missing from XSD
+properties.ISAN = { type: 'string' }
+properties.Active_Width_String = { type: 'string' }
+// ... existing entries ...
+properties.MasteringDisplay_Luminance_Original_Min = { type: 'string' }
+properties.MasteringDisplay_Luminance_Original_Max = { type: 'string' }
+// Add any other missing properties reported in the error
+```
+
+**Option 2: Skip the generate-types task**
+
+If you only need to build the WASM module and don't need updated type definitions, you can skip the type generation step by modifying `gulpfile.ts` temporarily or by running individual build tasks.
+
+**Note**: This is an upstream synchronization issue between MediaInfoLib CSV files and the MediaAreaXml XSD schema. It may be resolved in future updates.
+
 ### Offline Build
 
 If you need to build without internet access or if mediaarea.net is not accessible:
