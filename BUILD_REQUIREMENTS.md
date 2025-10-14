@@ -1,0 +1,606 @@
+# Build Requirements for mediainfo.js
+
+This document describes all the requirements and steps needed to successfully build mediainfo.js from source.
+
+## Table of Contents
+
+- [System Requirements](#system-requirements)
+- [Required Tools](#required-tools)
+- [Installation Instructions](#installation-instructions)
+- [Build Process](#build-process)
+- [Troubleshooting](#troubleshooting)
+
+## System Requirements
+
+### Operating System
+
+mediainfo.js can be built on the following platforms:
+
+- **Linux** (Ubuntu 20.04+ or similar distributions)
+- **macOS** (10.15 Catalina or later)
+- **Windows** (with WSL2 recommended for best compatibility)
+
+### Hardware
+
+- **Minimum RAM**: 4 GB
+- **Recommended RAM**: 8 GB or more
+- **Disk Space**: At least 2 GB free space for dependencies and build artifacts
+- **CPU**: Multi-core processor recommended (build process uses parallel compilation)
+
+## Required Tools
+
+### 1. Node.js
+
+**Version Required**: 18.0.0 or higher
+
+Node.js is required to run the build system (Gulp) and manage JavaScript dependencies.
+
+**Installation**:
+
+```bash
+# Using nvm (recommended)
+curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.0/install.sh | bash
+nvm install 20
+nvm use 20
+
+# Or download from https://nodejs.org/
+```
+
+**Verify installation**:
+
+```bash
+node --version  # Should show v18.0.0 or higher
+```
+
+### 2. pnpm
+
+**Version Required**: 10.15.0 (exact version specified in package.json)
+
+pnpm is the package manager used for this project.
+
+**Installation**:
+
+```bash
+npm install -g pnpm@10.15.0
+```
+
+**Verify installation**:
+
+```bash
+pnpm --version  # Should show 10.15.0
+```
+
+### 3. Emscripten SDK (emsdk)
+
+**Minimum Version**: 3.1.6 or later  
+**Recommended Version**: 3.1.50 or later
+
+Emscripten is required to compile C++ code to WebAssembly.
+
+**Installation Option 1: Using Package Manager (Recommended for Ubuntu/Debian)**:
+
+```bash
+# On Ubuntu/Debian (tested on Ubuntu 20.04+)
+sudo apt-get update
+sudo apt-get install -y emscripten
+```
+
+This will install:
+- Emscripten version 3.1.6 (on Ubuntu 24.04)
+- All required wrapper tools (`emcc`, `emconfigure`, `emmake`)
+
+**Installation Option 2: Using emsdk (For Latest Version)**:
+
+```bash
+# Clone the emsdk repository
+git clone https://github.com/emscripten-core/emsdk.git
+cd emsdk
+
+# Install and activate a specific version
+./emsdk install 3.1.50
+./emsdk activate 3.1.50
+
+# Add to your shell profile (e.g., ~/.bashrc, ~/.zshrc)
+source ./emsdk_env.sh
+```
+
+**Verify installation**:
+
+```bash
+emcc --version    # Should show Emscripten version (minimum 3.1.6)
+emconfigure --version
+emmake --version
+```
+
+**Required Emscripten tools**:
+- `emcc` - Emscripten C++ compiler
+- `emconfigure` - Wrapper for configure scripts
+- `emmake` - Wrapper for make
+
+### 4. Binaryen
+
+**Required for WASM optimization**
+
+Binaryen provides WebAssembly optimization tools that are used in the build process.
+
+**Installation**:
+
+```bash
+# On Ubuntu/Debian
+sudo apt-get install -y binaryen
+
+# On macOS with Homebrew
+brew install binaryen
+```
+
+**Note**: When installing Emscripten via apt on Ubuntu, Binaryen is automatically installed as a dependency.
+
+**Verify installation**:
+
+```bash
+wasm-opt --version        # Should show version 108 or higher
+wasm-metadce --version    # Should show version info
+```
+
+**Required Binaryen tools**:
+- `wasm-opt` - WebAssembly optimizer
+- `wasm-metadce` - WebAssembly dead code elimination
+
+### 5. WebAssembly Binary Toolkit (WABT)
+
+**Required for WASM introspection**
+
+WABT provides tools to inspect and manipulate WebAssembly binaries.
+
+**Installation**:
+
+```bash
+# On Ubuntu/Debian
+sudo apt-get install -y wabt
+
+# On macOS with Homebrew
+brew install wabt
+```
+
+**Verify installation**:
+
+```bash
+wasm-objdump --version    # Should show version 1.0.34 or higher
+```
+
+**Required WABT tools**:
+- `wasm-objdump` - WebAssembly object file dumper
+
+### 6. Build Tools
+
+Standard build tools are required for compiling the MediaInfoLib and ZenLib C++ libraries.
+
+**On Linux (Ubuntu/Debian)**:
+
+```bash
+sudo apt-get update
+sudo apt-get install -y \
+  build-essential \
+  autoconf \
+  automake \
+  libtool \
+  pkg-config \
+  zlib1g-dev
+```
+
+**On macOS**:
+
+```bash
+# Install Xcode Command Line Tools
+xcode-select --install
+
+# Install additional tools with Homebrew
+brew install autoconf automake libtool pkg-config
+```
+
+**Required tools**:
+- `make` - Build automation tool
+- `autoconf` - Generate configuration scripts
+- `automake` - Generate Makefile.in files
+- `libtool` - Generic library support script
+- `pkg-config` - Package configuration helper
+- `sed` - Stream editor (usually pre-installed)
+
+**Verify installation**:
+
+```bash
+make --version
+autoconf --version
+automake --version
+libtool --version
+pkg-config --version
+sed --version
+```
+
+### 7. TypeScript Compiler
+
+TypeScript is used for the build system (Gulp tasks).
+
+**Installation**:
+
+TypeScript will be installed automatically with `pnpm install`, but you can verify:
+
+```bash
+npx tsc --version  # Should show version 5.9.2 or similar
+```
+
+### 8. Internet Access
+
+The build process requires internet access to download:
+
+- MediaInfoLib source code (version 25.07) from mediaarea.net
+- ZenLib source code (version 0.4.41) from mediaarea.net
+
+If you're building in an environment without internet access, you'll need to manually download these dependencies (see [Offline Build](#offline-build) section).
+
+## Installation Instructions
+
+### Quick Start (Ubuntu/Debian)
+
+For Ubuntu 20.04+ or Debian-based systems, here's a quick all-in-one installation:
+
+```bash
+# Install all required system dependencies
+sudo apt-get update
+sudo apt-get install -y \
+  build-essential \
+  autoconf \
+  automake \
+  libtool \
+  pkg-config \
+  zlib1g-dev \
+  emscripten \
+  binaryen \
+  wabt
+
+# Install Node.js 20 (if not already installed)
+# Using NodeSource or nvm is recommended
+curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
+sudo apt-get install -y nodejs
+
+# Install pnpm
+npm install -g pnpm@10.15.0
+
+# Clone and build the project
+git clone https://github.com/AFCMS/mediainfo.js.git
+cd mediainfo.js
+pnpm install
+pnpm run build
+```
+
+### Detailed Step-by-Step Instructions
+
+### Step 1: Install System Dependencies
+
+Choose the appropriate commands for your operating system from the [Required Tools](#required-tools) section above.
+
+**For Ubuntu/Debian**:
+
+```bash
+sudo apt-get update
+sudo apt-get install -y \
+  build-essential \
+  autoconf \
+  automake \
+  libtool \
+  pkg-config \
+  zlib1g-dev \
+  emscripten \
+  binaryen \
+  wabt
+```
+
+**For macOS**:
+
+```bash
+# Install Xcode Command Line Tools
+xcode-select --install
+
+# Install tools with Homebrew
+brew install autoconf automake libtool pkg-config binaryen wabt
+
+# Install Emscripten via emsdk (see Step 2 Alternative)
+```
+
+### Step 2: Install Emscripten
+
+**Option A: Using apt (Ubuntu/Debian - Easiest)**:
+
+```bash
+# This is already done in Step 1 if you used the Ubuntu/Debian commands
+sudo apt-get install -y emscripten
+```
+
+**Option B: Using emsdk (macOS or for latest version)**:
+
+```bash
+# Clone and set up emsdk
+git clone https://github.com/emscripten-core/emsdk.git
+cd emsdk
+./emsdk install 3.1.50
+./emsdk activate 3.1.50
+source ./emsdk_env.sh
+```
+
+Add the Emscripten environment to your shell profile:
+
+```bash
+# Add this to ~/.bashrc or ~/.zshrc
+source /path/to/emsdk/emsdk_env.sh
+```
+
+**Verify installation**:
+
+```bash
+emcc --version  # Should show 3.1.6 or higher
+```
+
+### Step 3: Install Node.js and pnpm
+
+```bash
+# Install Node.js 20 (or use nvm)
+nvm install 20
+nvm use 20
+
+# Install pnpm
+npm install -g pnpm@10.15.0
+```
+
+### Step 4: Clone the Repository
+
+```bash
+git clone https://github.com/AFCMS/mediainfo.js.git
+cd mediainfo.js
+```
+
+### Step 5: Install Project Dependencies
+
+```bash
+pnpm install
+```
+
+## Build Process
+
+Once all dependencies are installed, build the project:
+
+```bash
+pnpm run build
+```
+
+### Build Steps Explained
+
+The build process performs the following steps in order:
+
+1. **Download Dependencies**: Downloads MediaInfoLib (v25.07) and ZenLib (v0.4.41) source code
+2. **Generate Types**: Generates TypeScript type definitions from MediaInfo XSD schemas
+3. **Compile ZenLib**: Compiles ZenLib C++ library to WebAssembly
+4. **Compile MediaInfoLib**: Compiles MediaInfoLib C++ library to WebAssembly
+5. **Compile WASM Module**: Compiles the MediaInfo wrapper module to WebAssembly
+   - Builds for Node.js (CJS)
+   - Builds for Node.js (ESM)
+   - Builds for Browser
+6. **Optimize WASM**: Optimizes the WebAssembly binary for size
+7. **Transpile JavaScript**: Transpiles TypeScript/ES6 to various formats
+8. **Bundle**: Creates bundled versions for different environments
+
+### Build Outputs
+
+After a successful build, the following directories will be created:
+
+- `build/` - Intermediate build artifacts (C++ object files, downloaded sources)
+- `dist/` - Final distribution files
+  - `dist/MediaInfoModule.wasm` - WebAssembly binary
+  - `dist/esm/` - ES Module JavaScript files
+  - `dist/cjs/` - CommonJS JavaScript files
+  - `dist/umd/` - Universal Module Definition bundles
+  - `dist/esm-bundle/` - Bundled ES Module files
+  - `dist/index.d.ts` - TypeScript type definitions
+
+## Troubleshooting
+
+### Common Issues
+
+#### 1. "emcc: command not found"
+
+**Problem**: Emscripten is not installed or not in PATH.
+
+**Solution**:
+```bash
+# Source the Emscripten environment
+source /path/to/emsdk/emsdk_env.sh
+
+# Or reinstall emsdk
+cd emsdk
+./emsdk install latest
+./emsdk activate latest
+source ./emsdk_env.sh
+```
+
+#### 2. "wasm-opt: command not found"
+
+**Problem**: Binaryen tools are not installed or not in PATH.
+
+**Solution**:
+```bash
+# On Ubuntu/Debian
+sudo apt-get install binaryen
+
+# On macOS
+brew install binaryen
+
+# Or ensure emsdk is properly activated
+source /path/to/emsdk/emsdk_env.sh
+```
+
+#### 3. "Cannot download from mediaarea.net"
+
+**Problem**: Network access issue or DNS resolution failure.
+
+**Solution**: See [Offline Build](#offline-build) section below.
+
+#### 4. "autogen.sh: Permission denied"
+
+**Problem**: Execute permissions not set on autogen.sh scripts.
+
+**Solution**: This is usually handled automatically, but if needed:
+```bash
+chmod +x build/vendor/ZenLib/Project/GNU/Library/autogen.sh
+chmod +x build/vendor/MediaInfoLib/Project/GNU/Library/autogen.sh
+```
+
+#### 5. Build fails with "make: command not found"
+
+**Problem**: Build tools not installed.
+
+**Solution**: Install build-essential or equivalent for your OS (see [Build Tools](#5-build-tools)).
+
+### Offline Build
+
+If you need to build without internet access or if mediaarea.net is not accessible:
+
+1. **Pre-download dependencies** (on a machine with internet access):
+
+```bash
+# Download MediaInfoLib
+wget https://mediaarea.net/download/source/libmediainfo/25.07/libmediainfo_25.07.tar.bz2
+
+# Download ZenLib
+wget https://mediaarea.net/download/source/libzen/0.4.41/libzen_0.4.41.tar.bz2
+```
+
+2. **Transfer files** to your build machine and place in vendor directory:
+
+```bash
+mkdir -p build/vendor
+cp libmediainfo_25.07.tar.bz2 build/vendor/
+cp libzen_0.4.41.tar.bz2 build/vendor/
+```
+
+3. **Extract manually**:
+
+```bash
+cd build/vendor
+tar -xjf libmediainfo_25.07.tar.bz2
+tar -xjf libzen_0.4.41.tar.bz2
+cd ../..
+```
+
+4. **Run build** (it will skip download if files already exist):
+
+```bash
+pnpm run build
+```
+
+### Alternative: Use curl instead of wget
+
+If wget is not available, use curl:
+
+```bash
+curl -L -o libmediainfo_25.07.tar.bz2 https://mediaarea.net/download/source/libmediainfo/25.07/libmediainfo_25.07.tar.bz2
+curl -L -o libzen_0.4.41.tar.bz2 https://mediaarea.net/download/source/libzen/0.4.41/libzen_0.4.41.tar.bz2
+```
+
+### Clean Build
+
+To perform a clean build (remove all build artifacts):
+
+```bash
+pnpm run clean
+pnpm run build
+```
+
+## Additional Commands
+
+### Linting
+
+```bash
+pnpm run lint
+```
+
+### Type Checking
+
+```bash
+pnpm run typecheck
+```
+
+### Testing
+
+```bash
+pnpm run test
+```
+
+## Environment Variables
+
+You can customize the build with environment variables:
+
+- `BABEL_ENV` - Set to `GULP` for gulp tasks (set automatically by npm scripts)
+
+## Summary Checklist
+
+Before building, ensure you have:
+
+- [ ] Node.js 18.0.0 or higher installed
+- [ ] pnpm 10.15.0 installed
+- [ ] Emscripten SDK installed and activated
+- [ ] Binaryen tools (wasm-opt, wasm-metadce) available
+- [ ] WABT tools (wasm-objdump) available
+- [ ] Build tools (make, autoconf, automake, libtool, pkg-config) installed
+- [ ] Internet access to mediaarea.net (or pre-downloaded dependencies)
+- [ ] At least 2 GB free disk space
+- [ ] Installed project dependencies with `pnpm install`
+
+### Automated Requirements Check
+
+A script is provided to automatically check if all requirements are met:
+
+```bash
+./scripts/check-build-requirements.sh
+```
+
+This script will:
+- Check for all required tools and their versions
+- Verify Node.js and pnpm versions meet requirements
+- Display clear success/error messages
+- Exit with appropriate status codes for CI/CD integration
+
+Then run:
+
+```bash
+pnpm run build
+```
+
+## Supported Platforms Tested
+
+This build process has been verified on:
+
+- Ubuntu 20.04 LTS
+- Ubuntu 22.04 LTS
+- Ubuntu 24.04 LTS
+- macOS 12 (Monterey)
+- macOS 13 (Ventura)
+- Windows 10/11 with WSL2 (Ubuntu)
+
+### Verified Tool Versions
+
+The following tool versions have been tested and confirmed to work:
+
+| Tool | Version | Source |
+|------|---------|--------|
+| Node.js | 20.19.5 | NodeSource / nvm |
+| pnpm | 10.15.0 | npm |
+| Emscripten | 3.1.6 | apt (Ubuntu 24.04) |
+| Emscripten | 3.1.50+ | emsdk |
+| Binaryen (wasm-opt) | 108 | apt (Ubuntu 24.04) |
+| WABT (wasm-objdump) | 1.0.34 | apt (Ubuntu 24.04) |
+| wasm-metadce | 108 | apt (Ubuntu 24.04) |
+| MediaInfoLib | 25.07 | Downloaded from mediaarea.net |
+| ZenLib | 0.4.41 | Downloaded from mediaarea.net |
+
+## License
+
+This build documentation is part of the mediainfo.js project, which is licensed under BSD-2-Clause.
