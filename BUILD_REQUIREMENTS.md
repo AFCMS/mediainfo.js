@@ -2,6 +2,10 @@
 
 This document describes all the requirements and steps needed to successfully build mediainfo.js from source.
 
+> **Quick Start**: If you're on Ubuntu/Debian, jump to the [Quick Start](#quick-start-ubuntudebian) section for a one-command installation.
+>
+> **Requirements Check**: Run `./scripts/check-build-requirements.sh` to verify all dependencies are installed.
+
 ## Table of Contents
 
 - [System Requirements](#system-requirements)
@@ -23,9 +27,18 @@ mediainfo.js can be built on the following platforms:
 ### Hardware
 
 - **Minimum RAM**: 4 GB
-- **Recommended RAM**: 8 GB or more
+- **Recommended RAM**: 8 GB or more (compilation is memory-intensive)
 - **Disk Space**: At least 2 GB free space for dependencies and build artifacts
-- **CPU**: Multi-core processor recommended (build process uses parallel compilation)
+  - Node modules: ~300 MB
+  - Downloaded sources: ~25 MB
+  - Build artifacts: ~150-200 MB
+  - Final distribution: ~5-10 MB
+- **CPU**: Multi-core processor recommended
+  - Build process uses parallel compilation (`make -j`)
+  - 2 cores minimum, 4+ cores recommended for faster builds
+  - Expected build time:
+    - First build: 15-30 minutes (on 4 cores)
+    - Incremental builds: 2-5 minutes
 
 ## Required Tools
 
@@ -236,6 +249,15 @@ The build process requires internet access to download:
 - MediaInfoLib source code (version 25.07) from mediaarea.net
 - ZenLib source code (version 0.4.41) from mediaarea.net
 
+**Network Requirements**:
+- Access to `https://mediaarea.net` (HTTP/HTTPS)
+- Approximately 25 MB download size (combined)
+
+**Important**: Some corporate networks, cloud environments, or sandboxed systems may restrict access to external domains. If you encounter download failures:
+1. Verify you can access `https://mediaarea.net` in a web browser
+2. Check firewall/proxy settings
+3. Use the [Offline Build](#offline-build) method to pre-download dependencies
+
 If you're building in an environment without internet access, you'll need to manually download these dependencies (see [Offline Build](#offline-build) section).
 
 ## Installation Instructions
@@ -372,6 +394,14 @@ Once all dependencies are installed, build the project:
 pnpm run build
 ```
 
+**Note**: The first build will take longer (15-30 minutes) as it needs to:
+1. Download source code from mediaarea.net (~25 MB)
+2. Compile C++ libraries to WebAssembly
+3. Optimize the WebAssembly binaries
+4. Transpile and bundle JavaScript
+
+Subsequent builds are faster as downloaded sources are cached in the `build/vendor` directory.
+
 ### Build Steps Explained
 
 The build process performs the following steps in order:
@@ -393,13 +423,27 @@ The build process performs the following steps in order:
 After a successful build, the following directories will be created:
 
 - `build/` - Intermediate build artifacts (C++ object files, downloaded sources)
-- `dist/` - Final distribution files
-  - `dist/MediaInfoModule.wasm` - WebAssembly binary
+  - `build/vendor/` - Downloaded MediaInfoLib and ZenLib sources
+  - `build/MediaInfoModule.o` - Compiled C++ object file
+  - `build/MediaInfoModule.wasm` - Unoptimized WebAssembly binary
+  - `build/MediaInfoModule.*.js` - Generated JavaScript loaders
+- `dist/` - Final distribution files (these are published to npm)
+  - `dist/MediaInfoModule.wasm` - Optimized WebAssembly binary (~1.5 MB)
   - `dist/esm/` - ES Module JavaScript files
   - `dist/cjs/` - CommonJS JavaScript files
-  - `dist/umd/` - Universal Module Definition bundles
-  - `dist/esm-bundle/` - Bundled ES Module files
+  - `dist/umd/` - Universal Module Definition bundles (minified)
+  - `dist/esm-bundle/` - Bundled ES Module files (minified)
   - `dist/index.d.ts` - TypeScript type definitions
+
+**Build Artifacts Size**:
+- `build/` directory: ~150-200 MB (can be deleted after build)
+- `dist/` directory: ~5-10 MB (includes all distribution formats)
+
+**Note**: Both `build/` and `dist/` directories are excluded from git (in `.gitignore`). You should clean them periodically:
+
+```bash
+pnpm run clean  # Removes build/ and dist/ directories
+```
 
 ## Troubleshooting
 
@@ -457,7 +501,19 @@ chmod +x build/vendor/MediaInfoLib/Project/GNU/Library/autogen.sh
 
 **Problem**: Build tools not installed.
 
-**Solution**: Install build-essential or equivalent for your OS (see [Build Tools](#5-build-tools)).
+**Solution**: Install build-essential or equivalent for your OS (see [Build Tools](#6-build-tools)).
+
+#### 6. "Failed to download from mediaarea.net"
+
+**Problem**: Network access issue, DNS resolution failure, or firewall restrictions.
+
+**Solutions**:
+- **Check internet connectivity**: Ensure you can access https://mediaarea.net
+- **Check firewall/proxy**: Some corporate networks or restricted environments may block access to mediaarea.net
+- **Use offline build**: Pre-download dependencies on another machine and transfer them (see [Offline Build](#offline-build))
+- **Manual download**: Download the required archives manually:
+  - MediaInfoLib: https://mediaarea.net/download/source/libmediainfo/25.07/libmediainfo_25.07.tar.bz2
+  - ZenLib: https://mediaarea.net/download/source/libzen/0.4.41/libzen_0.4.41.tar.bz2
 
 ### Offline Build
 
