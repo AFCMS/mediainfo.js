@@ -20,6 +20,16 @@ execution.
 - [Getting Started](https://mediainfo.js.org/docs/getting-started/installation/)
 - [API](https://mediainfo.js.org/api/)
 
+## Build Requirements
+
+| Tool / Component                                         | Purpose                             |
+| -------------------------------------------------------- | ----------------------------------- |
+| build-essential, autoconf, automake, libtool, pkg-config | Native build toolchain              |
+| zlib development library                                 | Needed by MediaInfo’s C++ libraries |
+| emscripten                                               | Compile C++ to WebAssembly          |
+| binaryen (wasm-opt etc.)                                 | WASM optimization tools             |
+| wabt (wasm-objdump etc.)                                 | Inspect or debug `.wasm` binaries   |
+
 ## License
 
 This program is freeware under BSD-2-Clause license conditions:
