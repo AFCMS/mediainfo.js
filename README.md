@@ -20,6 +20,27 @@ execution.
 - [Getting Started](https://mediainfo.js.org/docs/getting-started/installation/)
 - [API](https://mediainfo.js.org/api/)
 
+## Building from Source
+
+To build mediainfo.js from source, see [BUILD_REQUIREMENTS.md](BUILD_REQUIREMENTS.md) for detailed instructions on:
+
+- Required tools and dependencies
+- Installation steps for different platforms
+- Build process and troubleshooting
+
+Quick start for Ubuntu/Debian:
+
+```bash
+# Install dependencies
+sudo apt-get install -y build-essential autoconf automake libtool pkg-config \
+  zlib1g-dev emscripten binaryen wabt
+npm install -g pnpm@10.15.0
+
+# Build
+pnpm install
+pnpm run build
+```
+
 ## License
 
 This program is freeware under BSD-2-Clause license conditions:
